@@ -3,6 +3,64 @@
 document.addEventListener('DOMContentLoaded', function () {
 
     // ============================================================
+    //  LOGIN LOGIC
+    // ============================================================
+    var APP_PASSWORD = "Srp@2026";
+    var loginOverlay = document.getElementById('login-overlay');
+    var loginPasswordInput = document.getElementById('login-password');
+    var btnLogin = document.getElementById('btn-login');
+    var loginError = document.getElementById('login-error');
+
+    function checkLogin() {
+        if (localStorage.getItem('seven_eleven_auth') === 'true') {
+            if (loginOverlay) loginOverlay.classList.add('hidden');
+        } else {
+            if (loginOverlay) loginOverlay.classList.remove('hidden');
+        }
+    }
+
+    if (btnLogin && loginPasswordInput) {
+        btnLogin.addEventListener('click', function() {
+            if (loginPasswordInput.value === APP_PASSWORD) {
+                localStorage.setItem('seven_eleven_auth', 'true');
+                loginOverlay.classList.add('hidden');
+                loginError.classList.add('hidden');
+            } else {
+                loginError.classList.remove('hidden');
+            }
+        });
+        loginPasswordInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') btnLogin.click();
+        });
+    }
+
+    checkLogin();
+    
+    // ============================================================
+    //  BRANDING LOGIC
+    // ============================================================
+    function applyBranding() {
+        var appName = localStorage.getItem('srp_app_name') || 'SRP หจก.สิริพรชัย';
+        var appLogo = localStorage.getItem('srp_app_logo') || 'logo.png';
+        
+        document.title = appName + ' | วิเคราะห์ยอดขาย';
+        
+        var nameElements = ['login-app-name', 'sidebar-app-name', 'mobile-app-name'];
+        nameElements.forEach(function(id) {
+            var el = document.getElementById(id);
+            if (el) el.textContent = appName;
+        });
+        
+        var logoElements = ['login-logo-img', 'sidebar-logo-img', 'mobile-logo-img'];
+        logoElements.forEach(function(id) {
+            var el = document.getElementById(id);
+            if (el) el.src = appLogo;
+        });
+    }
+    
+    applyBranding();
+
+    // ============================================================
     //  SECTION 1: CONSTANTS & CONFIGURATION
     // ============================================================
 
@@ -163,6 +221,7 @@ document.addEventListener('DOMContentLoaded', function () {
             stores: {},
             settings: {
                 defaultStore: '',
+                targets: { '2026-06': 2500000 },
                 walletTarget: 20,
                 simTarget: 3,
                 gotTarget: 2000
@@ -856,11 +915,14 @@ document.addEventListener('DOMContentLoaded', function () {
         var minCafe = { day: '', val: Infinity, cups: 0 };
 
         var maxDelivery = { day: '', val: -Infinity, bills: 0 };
-        var minDelivery = { day: '', val: Infinity, bills: 0 };
+        var minDelivery = { day: null, val: Infinity, bills: 0 };
+        
+        var totalSalesNoCards = 0;
 
         days.forEach(function (day) {
             var dd = monthData[day];
             var daySale = 0;
+            var daySaleNoCards = 0;
             var dayCustomers = 0;
             var dayCafeAmt = 0;
             var dayCafeCups = 0;
@@ -870,6 +932,7 @@ document.addEventListener('DOMContentLoaded', function () {
             // Prefer daily summary, fallback to shift totals
             if (dd.daily) {
                 daySale = dd.daily.total || dd.daily.sales || 0;
+                daySaleNoCards = dd.daily.sales || 0;
                 dayCustomers = dd.daily.customers || 0;
                 if (dd.daily.walletPct != null) walletPcts.push(dd.daily.walletPct);
                 if (dd.daily.walletAmount != null) {
@@ -883,6 +946,7 @@ document.addEventListener('DOMContentLoaded', function () {
             } else {
                 if (dd.morning) {
                     daySale += dd.morning.total || dd.morning.sales || 0;
+                    daySaleNoCards += dd.morning.sales || 0;
                     dayCustomers += dd.morning.customers || 0;
                     dayDeliveryAmt += dd.morning.deliveryAmount || 0;
                     dayDeliveryBills += dd.morning.deliveryBills || 0;
@@ -892,6 +956,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
                 if (dd.afternoon) {
                     daySale += dd.afternoon.total || dd.afternoon.sales || 0;
+                    daySaleNoCards += dd.afternoon.sales || 0;
                     dayCustomers += dd.afternoon.customers || 0;
                     dayDeliveryAmt += dd.afternoon.deliveryAmount || 0;
                     dayDeliveryBills += dd.afternoon.deliveryBills || 0;
@@ -912,6 +977,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             totalSales += daySale;
+            totalSalesNoCards += daySaleNoCards;
             totalCustomers += dayCustomers;
             totalCafe += dayCafeAmt;
             totalCafeCups += dayCafeCups;
@@ -987,12 +1053,22 @@ document.addEventListener('DOMContentLoaded', function () {
             ? 'วันที่ ' + parseInt(minDelivery.day) + ' — ' + formatMoney(minDelivery.val) + ' บาท (' + minDelivery.bills + ' บิล)'
             : '-');
         setText('avg-delivery-day', formatMoney(avgDailyDelivery) + ' บาท (' + avgDailyDeliveryBills.toFixed(1) + ' บิล)');
+        
+        setText('calc-delivery-15', formatMoney(totalDeliveryBills * 15) + ' บาท');
+        setText('calc-delivery-8', formatMoney(totalDeliveryBills * 8) + ' บาท');
+        setText('calc-delivery-bills', totalDeliveryBills.toLocaleString('th-TH') + ' บิล');
 
         // Charts
         createSalesTrendChart(dayLabels, dailySales);
         createShiftComparisonChart(dayLabels, morningSales, afternoonSales, nightSales);
         createCategoryBreakdownChart(totalWallet, totalCafe, totalDelivery, totalSales);
         createWalletTrendChart(dayLabels, walletPcts);
+        
+        var daysInMonth = getDaysInMonth(year, month);
+        var daysWithData = days.length;
+        
+        createSalesKPIChart('chart-sales-total-kpi', totalSales, 'total', daysInMonth, daysWithData);
+        createSalesKPIChart('chart-sales-nocards-kpi', totalSalesNoCards, 'sales', daysInMonth, daysWithData);
     }
 
     function showDashboardEmpty() {
@@ -1020,6 +1096,8 @@ document.addEventListener('DOMContentLoaded', function () {
         destroyChart('shiftComparison');
         destroyChart('categoryBreakdown');
         destroyChart('walletTrend');
+        destroyChart('chart-sales-total-kpi');
+        destroyChart('chart-sales-nocards-kpi');
     }
 
     // ============================================================
@@ -1036,6 +1114,98 @@ document.addEventListener('DOMContentLoaded', function () {
             chartInstances[name].destroy();
             chartInstances[name] = null;
         }
+    }
+    
+    function getDaysInMonth(year, month) {
+        if (month === 'all') return 365; // simple approximation for 'all'
+        return new Date(year, parseInt(month), 0).getDate();
+    }
+
+    function createSalesKPIChart(canvasId, totalSales, targetType, daysInMonth, daysWithData) {
+        destroyChart(canvasId);
+        var canvas = el(canvasId);
+        if (!canvas) return;
+        var ctx = canvas.getContext('2d');
+        
+        // Find current selected year/month from UI if possible, else fallback
+        var yearEl = el('dashboard-year-select') || el('report-year-select');
+        var monthEl = el('dashboard-month-select') || el('report-month-select');
+        var year = yearEl ? yearEl.value : '2026';
+        var month = monthEl ? monthEl.value : '06';
+
+        var settings = getSettings();
+        var targetKey = year + '-' + month + '-' + targetType;
+        var targets = settings.targets || {};
+        var target = targets[targetKey] !== undefined ? targets[targetKey] : 0;
+        
+        var dailyActual = daysWithData > 0 ? totalSales / daysWithData : 0;
+        
+        // The visual ring compares Daily Actual vs Target
+        var pct = target > 0 ? (dailyActual / target) * 100 : 0;
+        var remaining = target - dailyActual;
+        if (remaining < 0) remaining = 0;
+
+        chartInstances[canvasId] = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['ยอดเฉลี่ย/วัน', 'เป้าที่ขาด'],
+                datasets: [{
+                    data: [dailyActual, remaining],
+                    backgroundColor: [targetType === 'total' ? COLORS.teal : COLORS.orange, 'rgba(255,255,255,0.05)'],
+                    borderWidth: 0,
+                    hoverOffset: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                circumference: 180,
+                rotation: -90,
+                cutout: '75%',
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function (ctx) {
+                                return ' ' + ctx.label + ': ' + formatMoney(ctx.parsed) + ' ฿';
+                            }
+                        }
+                    }
+                }
+            },
+            plugins: [{
+                id: 'textCenter',
+                beforeDraw: function (chart) {
+                    var width = chart.width, height = chart.height, ctx = chart.ctx;
+                    ctx.restore();
+                    
+                    var fontSize = (height / 100).toFixed(2);
+                    ctx.font = "bold " + (fontSize * 0.9) + "em Inter";
+                    ctx.textBaseline = "middle";
+                    ctx.fillStyle = "#fff";
+                    var text = pct.toFixed(2) + "%",
+                        textX = Math.round((width - ctx.measureText(text).width) / 2),
+                        textY = height - (height * 0.35);
+                    ctx.fillText(text, textX, textY);
+
+                    ctx.font = (fontSize * 0.35) + "em 'Noto Sans Thai'";
+                    ctx.fillStyle = "#94a3b8";
+                    
+                    var subText = "เป้าต่อเดือน: " + formatMoney(target) + " ฿",
+                        subTextX = Math.round((width - ctx.measureText(subText).width) / 2),
+                        subTextY = height - (height * 0.18);
+                    ctx.fillText(subText, subTextX, subTextY);
+                    
+                    ctx.fillStyle = "#38bdf8"; // subtle highlight color for average
+                    var avgText = "ยอดเฉลี่ย: " + formatMoney(dailyActual) + " ฿/วัน",
+                        avgTextX = Math.round((width - ctx.measureText(avgText).width) / 2),
+                        avgTextY = height - (height * 0.05);
+                    ctx.fillText(avgText, avgTextX, avgTextY);
+                    
+                    ctx.save();
+                }
+            }]
+        });
     }
 
     function createSalesTrendChart(labels, data) {
@@ -1812,6 +1982,8 @@ document.addEventListener('DOMContentLoaded', function () {
             html += buildFieldHTML('GOT บาท', formatMoney(dd.daily.gotAmount));
             html += buildFieldHTML('Delivery บิล', dd.daily.deliveryBills);
             html += buildFieldHTML('Delivery บาท', formatMoney(dd.daily.deliveryAmount));
+            html += buildFieldHTML('Delivery (15฿)', formatMoney((dd.daily.deliveryBills || 0) * 15));
+            html += buildFieldHTML('Delivery (8฿)', formatMoney((dd.daily.deliveryBills || 0) * 8));
             html += buildFieldHTML('Cafe แก้ว', dd.daily.cafeCups);
             html += buildFieldHTML('Cafe บาท', formatMoney(dd.daily.cafeAmount));
             html += '</div></div>';
@@ -1845,7 +2017,11 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         html += buildFieldHTML('Cafe', cafeText);
 
-        html += buildFieldHTML('Delivery', formatMoney(data.deliveryAmount) + ' (' + (data.deliveryBills || 0) + ' บิล)');
+        var delText = formatMoney(data.deliveryAmount) + ' (' + (data.deliveryBills || 0) + ' บิล)';
+        if (data.deliveryBills > 0) {
+            delText += '<div style="font-size:0.8em;color:var(--text-muted,#94a3b8);margin-top:2px;">(15฿: ' + formatMoney(data.deliveryBills * 15) + ' | 8฿: ' + formatMoney(data.deliveryBills * 8) + ')</div>';
+        }
+        html += buildFieldHTML('Delivery', delText);
         html += '</div></div>';
         return html;
     }
@@ -1985,18 +2161,24 @@ document.addEventListener('DOMContentLoaded', function () {
         html += '<div style="margin-top:4px;opacity:0.8;">จำนวนวันที่มีข้อมูล: ' + days.length + ' วัน</div>';
         html += '</div>';
 
-        // P&L Summary Table
-        html += '<h3 style="margin-bottom:12px;">📋 สรุปยอดขาย</h3>';
-        html += '<table style="width:100%;border-collapse:collapse;margin-bottom:24px;">';
-        html += '<thead><tr style="background:rgba(0,0,0,0.2);"><th style="padding:10px;text-align:left;border-bottom:2px solid rgba(255,255,255,0.1);color:var(--text-secondary,#94a3b8);">รายการ</th><th style="padding:10px;text-align:right;border-bottom:2px solid rgba(255,255,255,0.1);color:var(--text-secondary,#94a3b8);">จำนวน</th></tr></thead>';
-        html += '<tbody>';
-        html += reportRow('ยอดขายสินค้า', formatMoney(totals.sales) + ' บาท');
-        html += reportRow('บัตร', formatMoney(totals.card) + ' บาท');
-        html += reportRow('ยอดขายรวม', formatMoney(totals.total) + ' บาท', true);
-        html += reportRow('จำนวนลูกค้า', totals.customers.toLocaleString('th-TH') + ' คน');
-        html += reportRow('ยอดต่อหัว', formatMoney(totals.customers > 0 ? totals.total / totals.customers : 0) + ' บาท');
-        html += reportRow('ยอดขายเฉลี่ย/วัน', formatMoney(totals.total / days.length) + ' บาท');
-        html += '</tbody></table>';
+        // Sales KPI Chart Container
+        html += '<h3 style="margin-bottom:12px;">🏆 KPI ยอดขายตามเป้า</h3>';
+        html += '<div style="background:rgba(255,255,255,0.03);border-radius:12px;padding:20px;margin-bottom:24px;border:1px solid rgba(255,255,255,0.08);">';
+        html += '<div style="display:grid; grid-template-columns: 1fr 1fr; gap: 16px;">';
+        
+        html += '<div style="text-align:center;">';
+        html += '<h4 style="margin-bottom:8px;font-size:14px;color:var(--text-secondary);">รวมบัตรโทรศัพท์</h4>';
+        html += '<div style="position:relative; height:180px; width:100%; margin:0 auto;">';
+        html += '<canvas id="chart-report-total-kpi"></canvas>';
+        html += '</div></div>';
+        
+        html += '<div style="text-align:center;">';
+        html += '<h4 style="margin-bottom:8px;font-size:14px;color:var(--text-secondary);">ไม่รวมบัตรโทรศัพท์</h4>';
+        html += '<div style="position:relative; height:180px; width:100%; margin:0 auto;">';
+        html += '<canvas id="chart-report-nocards-kpi"></canvas>';
+        html += '</div></div>';
+        
+        html += '</div></div>';
 
         // KPI Section
         html += '<h3 style="margin-bottom:12px;">🎯 KPI ตัวชี้วัด</h3>';
@@ -2015,9 +2197,13 @@ document.addEventListener('DOMContentLoaded', function () {
             COLORS.orange);
 
         // Delivery
+        var delDetails = totals.deliveryBills + ' บิล';
+        if (totals.deliveryBills > 0) {
+            delDetails += '<br><small style="color:var(--text-secondary);">เรท 15฿: ' + formatMoney(totals.deliveryBills * 15) + ' บ. | เรท 8฿: ' + formatMoney(totals.deliveryBills * 8) + ' บ.</small>';
+        }
         html += buildKPICardSimple('🛵 Delivery',
             formatMoney(totals.deliveryAmount) + ' บาท',
-            totals.deliveryBills + ' บิล',
+            delDetails,
             COLORS.teal);
 
         // SIM
@@ -2050,7 +2236,26 @@ document.addEventListener('DOMContentLoaded', function () {
 
         html += '</div>';
 
+        // P&L Summary Table
+        html += '<h3 style="margin-bottom:12px;">📋 สรุปยอดขาย</h3>';
+        html += '<table style="width:100%;border-collapse:collapse;margin-bottom:24px;">';
+        html += '<thead><tr style="background:rgba(0,0,0,0.2);"><th style="padding:10px;text-align:left;border-bottom:2px solid rgba(255,255,255,0.1);color:var(--text-secondary,#94a3b8);">รายการ</th><th style="padding:10px;text-align:right;border-bottom:2px solid rgba(255,255,255,0.1);color:var(--text-secondary,#94a3b8);">จำนวน</th></tr></thead>';
+        html += '<tbody>';
+        html += reportRow('ยอดขายสินค้า', formatMoney(totals.sales) + ' บาท');
+        html += reportRow('บัตร', formatMoney(totals.card) + ' บาท');
+        html += reportRow('ยอดขายรวม', formatMoney(totals.total) + ' บาท', true);
+        html += reportRow('จำนวนลูกค้า', totals.customers.toLocaleString('th-TH') + ' คน');
+        html += reportRow('ยอดต่อหัว', formatMoney(totals.customers > 0 ? totals.total / totals.customers : 0) + ' บาท');
+        html += reportRow('ยอดขายเฉลี่ย/วัน', formatMoney(totals.total / days.length) + ' บาท');
+        html += '</tbody></table>';
+
         reportEl.innerHTML = html;
+        
+        // Render KPI chart after DOM is updated
+        var daysInMonth = getDaysInMonth(year, month);
+        var daysWithData = days.length;
+        createSalesKPIChart('chart-report-total-kpi', totals.total, 'total', daysInMonth, daysWithData);
+        createSalesKPIChart('chart-report-nocards-kpi', totals.sales, 'sales', daysInMonth, daysWithData);
     }
 
     function reportRow(label, value, bold) {
@@ -2168,12 +2373,50 @@ document.addEventListener('DOMContentLoaded', function () {
 
         var elCode = el('setting-store-code');
         var elName = el('setting-store-name');
+        var elAppName = el('setting-app-name');
+        
+        var elTargetYear = el('setting-target-year');
+        var elTargetMonth = el('setting-target-month');
+        var elDynamicTargetTotal = el('setting-dynamic-target-total');
+        var elDynamicTargetSales = el('setting-dynamic-target-sales');
+        
+        window._tempTargets = Object.assign({}, settings.targets || {});
+        
         var elWallet = el('setting-wallet-target');
         var elSim = el('setting-sim-target');
         var elGot = el('setting-got-target');
 
         if (elCode) elCode.value = storeCode || '';
         if (elName) elName.value = (storeInfo ? storeInfo.name : '') || '';
+        if (elAppName) elAppName.value = localStorage.getItem('srp_app_name') || 'SRP หจก.สิริพรชัย';
+        
+        function updateDynamicTargetInput() {
+            if (!elTargetYear || !elTargetMonth) return;
+            var keyBase = elTargetYear.value + '-' + elTargetMonth.value;
+            if (elDynamicTargetTotal) {
+                elDynamicTargetTotal.value = window._tempTargets[keyBase + '-total'] !== undefined ? window._tempTargets[keyBase + '-total'] : '';
+            }
+            if (elDynamicTargetSales) {
+                elDynamicTargetSales.value = window._tempTargets[keyBase + '-sales'] !== undefined ? window._tempTargets[keyBase + '-sales'] : '';
+            }
+        }
+        
+        if (elTargetYear) elTargetYear.onchange = updateDynamicTargetInput;
+        if (elTargetMonth) elTargetMonth.onchange = updateDynamicTargetInput;
+        if (elDynamicTargetTotal) {
+            elDynamicTargetTotal.oninput = function() {
+                var key = elTargetYear.value + '-' + elTargetMonth.value + '-total';
+                window._tempTargets[key] = parseFloat(elDynamicTargetTotal.value) || 0;
+            };
+        }
+        if (elDynamicTargetSales) {
+            elDynamicTargetSales.oninput = function() {
+                var key = elTargetYear.value + '-' + elTargetMonth.value + '-sales';
+                window._tempTargets[key] = parseFloat(elDynamicTargetSales.value) || 0;
+            };
+        }
+        updateDynamicTargetInput();
+        
         if (elWallet) elWallet.value = settings.walletTarget || 20;
         if (elSim) elSim.value = settings.simTarget || 3;
         if (elGot) elGot.value = settings.gotTarget || 2000;
@@ -2183,6 +2426,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var btnImport = el('btn-import-all');
         var btnClear = el('btn-clear-all-data');
         var fileInput = el('import-file-input');
+        var logoInput = el('setting-app-logo');
 
         if (btnSave) btnSave.onclick = handleSaveSettings;
         if (btnExport) btnExport.onclick = handleExportAll;
@@ -2191,23 +2435,61 @@ document.addEventListener('DOMContentLoaded', function () {
         };
         if (fileInput) fileInput.onchange = handleImportAll;
         if (btnClear) btnClear.onclick = handleClearAll;
+
+        if (logoInput) {
+            logoInput.onchange = function(e) {
+                var file = e.target.files[0];
+                if (!file) return;
+                var reader = new FileReader();
+                reader.onload = function(ev) {
+                    window._tempLogoBase64 = ev.target.result;
+                };
+                reader.readAsDataURL(file);
+            };
+        }
     }
 
     function handleSaveSettings() {
         var code = el('setting-store-code');
         var name = el('setting-store-name');
+        var appName = el('setting-app-name');
         var wallet = el('setting-wallet-target');
         var sim = el('setting-sim-target');
         var got = el('setting-got-target');
+        
+        var elTargetYear = el('setting-target-year');
+        var elTargetMonth = el('setting-target-month');
+        var elDynamicTargetTotal = el('setting-dynamic-target-total');
+        var elDynamicTargetSales = el('setting-dynamic-target-sales');
+        
+        if (elTargetYear && elTargetMonth && window._tempTargets) {
+            var keyBase = elTargetYear.value + '-' + elTargetMonth.value;
+            if (elDynamicTargetTotal) {
+                window._tempTargets[keyBase + '-total'] = parseFloat(elDynamicTargetTotal.value) || 0;
+            }
+            if (elDynamicTargetSales) {
+                window._tempTargets[keyBase + '-sales'] = parseFloat(elDynamicTargetSales.value) || 0;
+            }
+        }
 
         var settings = {
             defaultStore: code ? code.value.trim() : '',
+            targets: window._tempTargets || {},
             walletTarget: wallet ? parseFloat(wallet.value) || 20 : 20,
             simTarget: sim ? parseFloat(sim.value) || 3 : 3,
             gotTarget: got ? parseFloat(got.value) || 2000 : 2000
         };
 
         saveSettings(settings);
+
+        if (appName && appName.value.trim()) {
+            localStorage.setItem('srp_app_name', appName.value.trim());
+        }
+        if (window._tempLogoBase64) {
+            localStorage.setItem('srp_app_logo', window._tempLogoBase64);
+            window._tempLogoBase64 = null;
+        }
+        applyBranding();
 
         // Update store name if provided
         if (code && name && code.value.trim()) {

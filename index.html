@@ -12,6 +12,21 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
+    <!-- Login Overlay -->
+    <div id="login-overlay" class="login-overlay">
+        <div class="login-card">
+            <div class="login-logo">
+                <img src="logo.png" alt="App Logo" class="login-logo-img" id="login-logo-img">
+            </div>
+            <h2 id="login-app-name">SRP หจก.สิริพรชัย</h2>
+            <p>กรุณาใส่รหัสผ่านเพื่อเข้าสู่ระบบ</p>
+            <div class="login-form">
+                <input type="password" id="login-password" placeholder="รหัสผ่าน" />
+                <button class="btn btn-primary" id="btn-login">เข้าสู่ระบบ</button>
+            </div>
+            <p id="login-error" class="login-error hidden">รหัสผ่านไม่ถูกต้อง!</p>
+        </div>
+    </div>
     <!-- Sidebar Navigation -->
     <nav class="sidebar" id="sidebar">
         <!-- Collapse Sidebar Button -->
@@ -22,10 +37,9 @@
         </button>
         <div class="sidebar-header">
             <div class="logo">
-                <img src="logo.png" alt="SRP Logo" class="logo-icon" style="background: transparent; object-fit: contain;">
+                <img src="logo.png" alt="App Logo" class="logo-icon" style="background: transparent; object-fit: contain;" id="sidebar-logo-img">
                 <div class="logo-text">
-                    <span class="logo-title">SRP</span>
-                    <span class="logo-subtitle">หจก.สิริพรชัย</span>
+                    <span class="logo-title" id="sidebar-app-name">SRP หจก.สิริพรชัย</span>
                 </div>
             </div>
         </div>
@@ -65,8 +79,8 @@
             <span></span><span></span><span></span>
         </button>
         <div class="mobile-logo">
-            <img src="logo.png" alt="SRP Logo" class="logo-icon small" style="background: transparent; object-fit: contain;">
-            <span>SRP หจก.สิริพรชัย</span>
+            <img src="logo.png" alt="App Logo" class="logo-icon small" style="background: transparent; object-fit: contain;" id="mobile-logo-img">
+            <span id="mobile-app-name">SRP หจก.สิริพรชัย</span>
         </div>
     </header>
 
@@ -211,10 +225,40 @@
                     <span class="qs-label">📊 เฉลี่ยเดลิเวอรี/วัน</span>
                     <span class="qs-value" id="avg-delivery-day">-</span>
                 </div>
+                <!-- Delivery Calculations Row -->
+                <div class="quick-stat-item">
+                    <span class="qs-label">🛵 ค่าส่งรวม (15฿/บิล)</span>
+                    <span class="qs-value" id="calc-delivery-15">-</span>
+                </div>
+                <div class="quick-stat-item">
+                    <span class="qs-label">🛵 ค่าส่งรวม (8฿/บิล)</span>
+                    <span class="qs-value" id="calc-delivery-8">-</span>
+                </div>
+                <div class="quick-stat-item">
+                    <span class="qs-label">🛵 รวมบิลเดลิเวอรี</span>
+                    <span class="qs-value" id="calc-delivery-bills">-</span>
+                </div>
             </div>
 
             <!-- Charts Grid -->
             <div class="charts-grid">
+                <div class="chart-card wide">
+                    <h3>🏆 KPI ยอดขายรายเดือน (เทียบเป้า)</h3>
+                    <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                        <div style="text-align:center;">
+                            <h4 style="margin-bottom:8px;font-size:14px;color:var(--text-secondary);">รวมบัตรโทรศัพท์</h4>
+                            <div class="chart-container doughnut">
+                                <canvas id="chart-sales-total-kpi"></canvas>
+                            </div>
+                        </div>
+                        <div style="text-align:center;">
+                            <h4 style="margin-bottom:8px;font-size:14px;color:var(--text-secondary);">ไม่รวมบัตรโทรศัพท์</h4>
+                            <div class="chart-container doughnut">
+                                <canvas id="chart-sales-nocards-kpi"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
                 <div class="chart-card wide">
                     <h3>📈 ยอดขายรายวัน</h3>
                     <div class="chart-container">
@@ -384,6 +428,18 @@
                 <h1>ตั้งค่า</h1>
             </div>
             <div class="settings-grid">
+                <div class="settings-card full-width">
+                    <h3>✨ ข้อมูลแอปพลิเคชัน</h3>
+                    <div class="form-group">
+                        <label for="setting-app-name">ชื่อระบบ (App Name)</label>
+                        <input type="text" id="setting-app-name" placeholder="ชื่อที่แสดงด้านบนและหน้าล็อกอิน">
+                    </div>
+                    <div class="form-group">
+                        <label for="setting-app-logo">รูปโลโก้</label>
+                        <input type="file" id="setting-app-logo" accept="image/png, image/jpeg, image/jpg">
+                        <small style="color: var(--text-muted); display: block; margin-top: 4px;">แนะนำขนาดสี่เหลี่ยมจตุรัส (รองรับไฟล์ .png, .jpg)</small>
+                    </div>
+                </div>
                 <div class="settings-card">
                     <h3>🏪 ข้อมูลร้าน</h3>
                     <div class="form-group">
@@ -396,7 +452,45 @@
                     </div>
                 </div>
                 <div class="settings-card">
-                    <h3>🎯 เป้าหมาย</h3>
+                    <h3>🎯 เป้ายอดขาย (รายเดือน/รายปี)</h3>
+                    <div style="display:flex; gap:10px; margin-bottom:12px;">
+                        <div class="form-group" style="flex:1;">
+                            <label for="setting-target-year">ปี</label>
+                            <select id="setting-target-year" class="filter-select" style="width:100%; padding:8px;">
+                                <option value="2025">2568</option>
+                                <option value="2026" selected>2569</option>
+                                <option value="2027">2570</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="flex:1;">
+                            <label for="setting-target-month">เดือน</label>
+                            <select id="setting-target-month" class="filter-select" style="width:100%; padding:8px;">
+                                <option value="all">ทั้งปี (รวม)</option>
+                                <option value="01">มกราคม</option>
+                                <option value="02">กุมภาพันธ์</option>
+                                <option value="03">มีนาคม</option>
+                                <option value="04">เมษายน</option>
+                                <option value="05">พฤษภาคม</option>
+                                <option value="06">มิถุนายน</option>
+                                <option value="07">กรกฎาคม</option>
+                                <option value="08">สิงหาคม</option>
+                                <option value="09">กันยายน</option>
+                                <option value="10">ตุลาคม</option>
+                                <option value="11">พฤศจิกายน</option>
+                                <option value="12">ธันวาคม</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="setting-dynamic-target-total">เป้ายอดขายรวมบัตร (บาท/เดือน)</label>
+                        <input type="number" id="setting-dynamic-target-total" min="0" placeholder="ระบุเป้าหมายรวมบัตร...">
+                    </div>
+                    <div class="form-group">
+                        <label for="setting-dynamic-target-sales">เป้ายอดขายไม่รวมบัตร (บาท/เดือน)</label>
+                        <input type="number" id="setting-dynamic-target-sales" min="0" placeholder="ระบุเป้าหมายไม่รวมบัตร...">
+                    </div>
+                    
+                    <h3 style="margin-top: 24px;">เป้าหมายอื่นๆ</h3>
                     <div class="form-group">
                         <label for="setting-wallet-target">True Wallet เป้า (%)</label>
                         <input type="number" id="setting-wallet-target" value="20" min="0" max="100">
